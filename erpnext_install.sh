@@ -576,15 +576,27 @@ case $arch in
     *) echo -e "${RED}Unsupported architecture: $arch${NC}"; exit 1 ;;
 esac
 
-sudo apt install fontconfig libxrender1 xfonts-75dpi xfonts-base -y
+# wkhtmltopdf is archived, with no release since 2020. On Ubuntu 22.04+ and Debian 12+,
+# PDFKiln takes its place: a maintained drop-in that installs /usr/bin/wkhtmltopdf and
+# renders with a current Chromium, from its signed APT repository, so apt upgrade keeps
+# it current. Older systems keep the last wkhtmltox build.
+if { [[ "$DISTRO" == "Ubuntu" ]] && dpkg --compare-versions "$(lsb_release -rs)" ge 22.04; } || \
+   { [[ "$DISTRO" == "Debian" ]] && dpkg --compare-versions "$(lsb_release -rs)" ge 12; }; then
+    curl -fsSL https://apt.pdfkiln.org/pdfkiln-archive-keyring.asc | sudo tee /usr/share/keyrings/pdfkiln-archive-keyring.asc > /dev/null && \
+    printf 'Types: deb\nURIs: https://apt.pdfkiln.org\nSuites: stable\nComponents: main\nSigned-By: /usr/share/keyrings/pdfkiln-archive-keyring.asc\n' | sudo tee /etc/apt/sources.list.d/pdfkiln.sources > /dev/null && \
+    sudo apt update && \
+    sudo apt install pdfkiln -y
+else
+    sudo apt install fontconfig libxrender1 xfonts-75dpi xfonts-base -y
 
-wget https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-2/wkhtmltox_0.12.6.1-2.jammy_"$arch".deb && \
-sudo dpkg -i wkhtmltox_0.12.6.1-2.jammy_"$arch".deb || true && \
-sudo cp /usr/local/bin/wkhtmlto* /usr/bin/ && \
-sudo chmod a+x /usr/bin/wk* && \
-sudo rm wkhtmltox_0.12.6.1-2.jammy_"$arch".deb && \
-sudo apt --fix-broken install -y && \
-sudo apt install fontconfig xvfb libfontconfig xfonts-base xfonts-75dpi libxrender1 -y
+    wget https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-2/wkhtmltox_0.12.6.1-2.jammy_"$arch".deb && \
+    sudo dpkg -i wkhtmltox_0.12.6.1-2.jammy_"$arch".deb || true && \
+    sudo cp /usr/local/bin/wkhtmlto* /usr/bin/ && \
+    sudo chmod a+x /usr/bin/wk* && \
+    sudo rm wkhtmltox_0.12.6.1-2.jammy_"$arch".deb && \
+    sudo apt --fix-broken install -y && \
+    sudo apt install fontconfig xvfb libfontconfig xfonts-base xfonts-75dpi libxrender1 -y
+fi
 
 echo -e "${GREEN}Done!${NC}"
 sleep 1
